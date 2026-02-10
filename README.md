@@ -1,5 +1,7 @@
 ## 🕵️ Orion4D SecretAgent - ComfyUI Node Suite
 
+<img width="1024" height="1024" alt="image" src="https://github.com/user-attachments/assets/ba58d76f-16cf-466c-b437-fddbc8f86772" />
+
 Orion4D_SecretAgent is a comprehensive toolkit for ComfyUI dedicated to steganography, encryption, data encoding, and information transmission through audio and visual channels. It allows users to hide, transform, and secure data (text, images, files) within multimedia streams.
 
 
