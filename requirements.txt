@@ -1,0 +1,14 @@
+reedsolo>=1.7.0
+soundfile>=0.12.1
+pycryptodome>=3.20.0
+pydub>=0.25.1
+audioop-lts; python_version >= '3.13'
+segno
+pypng
+aztec-code-generator
+zxing-cpp
+scipy
+argon2-cffi
+
+#OCR installer en plus pytesseract avec path activé https://github.com/UB-Mannheim/tesseract/wiki
+pytesseract
