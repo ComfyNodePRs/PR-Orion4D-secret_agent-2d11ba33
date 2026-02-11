@@ -2,15 +2,13 @@ import torch
 import numpy as np
 import scipy.signal
 import reedsolo
+import struct
 
 class OrionOFDMModemFinal:
     """
-    Orion4D OFDM Modem - Production Version (Based on V13).
-    - Robustesse : Validée à MP3 128kbps.
-    - Bande Passante : 600Hz - 3300Hz (Optimisé Voix).
-    - Porteuses : 64.
-    - FEC : 16 octets.
-    - Usage : Idéal pour Code, Texte compressé, Données critiques.
+    Modem OFDM V2 - Robust Packet Sequencing.
+    Ajoute un index (2 bytes) à chaque paquet pour garantir l'ordre
+    et détecter les paquets manquants.
     """
     def __init__(self, sample_rate=44100, carriers=64, fec_bytes=16):
         self.fs = sample_rate
@@ -18,7 +16,11 @@ class OrionOFDMModemFinal:
         self.n_fft = 512 
         self.cp = 128    
         self.fec_n = int(fec_bytes)
-        self.chunk_size = 64 
+        
+        # V2: On réserve 2 bytes pour l'index du paquet
+        # Chunk total = 64 bytes. (2 bytes Index + 62 bytes Data)
+        self.raw_chunk_size = 64
+        self.data_payload_size = self.raw_chunk_size - 2 
         
         self.sync_duration = 0.08
         self.silence = int(0.015 * self.fs)
@@ -28,41 +30,48 @@ class OrionOFDMModemFinal:
         t = np.linspace(0, self.sync_duration, int(self.fs * self.sync_duration))
         return scipy.signal.chirp(t, 600, self.sync_duration, 3000, method='linear') * 0.5
 
+    # ==============================
+    # ENCODE V2
+    # ==============================
     def encode(self, text_data):
         if isinstance(text_data, str):
             data_bytes = text_data.encode('utf-8')
         else:
             data_bytes = text_data
 
-        chunks = [data_bytes[i:i + self.chunk_size] for i in range(0, len(data_bytes), self.chunk_size)]
+        # Header Longueur Totale (4 bytes)
+        data_bytes = len(data_bytes).to_bytes(4, 'big') + data_bytes
+
+        # Découpage en morceaux plus petits pour laisser place à l'index
+        chunks = [data_bytes[i:i + self.data_payload_size] for i in range(0, len(data_bytes), self.data_payload_size)]
         
         full_audio = []
         sync_signal = self._gen_chirp()
-        
-        print(f"📡 Orion OFDM: Encodage de {len(chunks)} paquets (V13 Stable).")
 
-        for i, chunk in enumerate(chunks):
-            # 1. FEC
-            try:
-                encoded_chunk = self.rs.encode(chunk)
-            except:
-                pad = b'\0' * (self.chunk_size - len(chunk))
-                encoded_chunk = self.rs.encode(chunk + pad)
+        for idx, chunk in enumerate(chunks):
+            # 1. Construction du paquet structuré : [Index (2 bytes)] + [Data (var)]
+            # Si c'est le dernier chunk, il peut être court, on le paddra plus tard
+            packet_header = struct.pack('>H', idx) # Index sur 2 bytes (max 65535 paquets)
+            raw_payload = packet_header + chunk
+            
+            # 2. Padding pour atteindre exactement 64 bytes avant FEC
+            if len(raw_payload) < self.raw_chunk_size:
+                raw_payload += b'\0' * (self.raw_chunk_size - len(raw_payload))
 
-            # 2. BPSK
+            # 3. Reed-Solomon (Ajoute FEC)
+            encoded_chunk = self.rs.encode(raw_payload)
+
+            # 4. Modulation OFDM (BPSK)
             bits = np.unpackbits(np.frombuffer(encoded_chunk, dtype=np.uint8))
             bpsk_syms = 1.0 - 2.0 * bits
             
-            # 3. Grille
-            num_syms = len(bpsk_syms)
-            rows_needed = int(np.ceil(num_syms / self.carriers))
+            rows_needed = int(np.ceil(len(bpsk_syms) / self.carriers))
             total_slots = rows_needed * self.carriers
             
             grid = np.ones(total_slots, dtype=complex)
-            grid[:num_syms] = bpsk_syms
+            grid[:len(bpsk_syms)] = bpsk_syms
             data_grid = grid.reshape(rows_needed, self.carriers)
             
-            # 4. Différentiel
             final_rows = []
             current_ref = np.ones(self.carriers, dtype=complex)
             final_rows.append(current_ref)
@@ -72,15 +81,15 @@ class OrionOFDMModemFinal:
                 final_rows.append(next_row)
                 current_ref = next_row
 
-            # 5. IFFT (Bin 12 à 76 = ~500Hz à ~3.2kHz)
             packet_audio = []
             start_bin = 12
             usable_bins = np.arange(start_bin, start_bin + self.carriers)
-            
+
             for row in final_rows:
                 spectrum = np.zeros(self.n_fft, dtype=complex)
                 spectrum[usable_bins] = row
-                spectrum[-usable_bins] = np.conj(row)
+                spectrum[self.n_fft - usable_bins] = np.conj(row)
+
                 time_dom = np.fft.ifft(spectrum).real
                 packet_audio.extend(np.concatenate([time_dom[-self.cp:], time_dom]))
 
@@ -89,26 +98,38 @@ class OrionOFDMModemFinal:
             full_audio.extend(packet_audio)
             full_audio.extend(np.zeros(self.silence))
 
+        full_audio.extend(np.zeros(int(self.fs * 0.2)))
+
         sig_out = np.array(full_audio)
         m = np.max(np.abs(sig_out))
         if m > 0: sig_out = sig_out / m * 0.92
+
         return sig_out
 
+    # ==============================
+    # DECODE V2
+    # ==============================
     def decode(self, audio_signal):
+        pad_safety = np.zeros(int(self.fs * 0.5))
+        audio_signal = np.concatenate((audio_signal, pad_safety))
+
         sync_ref = self._gen_chirp()
         corr = scipy.signal.correlate(audio_signal, sync_ref, mode='valid')
         corr_mag = np.abs(corr)
-        
-        threshold = np.max(corr_mag) * 0.35
-        peaks, _ = scipy.signal.find_peaks(corr_mag, height=threshold, distance=int(self.fs * 0.1))
-        
-        print(f"📡 Orion Decode: {len(peaks)} paquets détectés.")
-        
-        recovered_bytes = bytearray()
+
+        # Seuil abaissé (0.5 -> 0.25) pour capter les signaux faibles
+        threshold = np.max(corr_mag) * 0.25
+        peaks, _ = scipy.signal.find_peaks(
+            corr_mag,
+            height=threshold,
+            distance=int(self.fs * 0.1)
+        )
+
+        decoded_chunks = {} # Stockage : {index: data}
         total_errors = 0
         
         sym_len = self.n_fft + self.cp
-        total_bytes = self.chunk_size + self.fec_n
+        total_bytes = self.raw_chunk_size + self.fec_n
         total_bits = total_bytes * 8
         n_data_rows = int(np.ceil(total_bits / self.carriers))
         total_rows = n_data_rows + 1 
@@ -116,11 +137,10 @@ class OrionOFDMModemFinal:
         start_bin = 12
         usable_bins = np.arange(start_bin, start_bin + self.carriers)
 
-        for i, p_idx in enumerate(peaks):
-            offset_safe = int(self.cp * 0.5)
-            start_pos = p_idx + len(sync_ref) + self.silence + offset_safe
-            
+        for p_idx in peaks:
+            start_pos = p_idx + len(sync_ref) + self.silence
             total_len = total_rows * sym_len
+
             if start_pos + total_len > len(audio_signal): break
             
             raw_packet = audio_signal[start_pos : start_pos + total_len]
@@ -128,39 +148,74 @@ class OrionOFDMModemFinal:
             rx_grid = []
             for b in range(total_rows):
                 blk_full = raw_packet[b*sym_len : (b+1)*sym_len]
-                fft_in = blk_full[-self.n_fft:]
+                fft_in = blk_full[self.cp:self.cp+self.n_fft]
                 spec = np.fft.fft(fft_in)
                 rx_grid.append(spec[usable_bins])
+
             rx_grid = np.array(rx_grid)
-            
             bpsk_bits = []
+
             for r in range(n_data_rows):
-                if r+1 >= len(rx_grid): break
                 ref = rx_grid[r]
                 sig = rx_grid[r+1]
                 decoded_sym = sig * np.conj(ref)
+                # Décision soft/hard simple
                 bits = (decoded_sym.real < 0).astype(np.uint8)
                 bpsk_bits.extend(bits)
 
             byte_data = np.packbits(bpsk_bits).tobytes()
-            expected_len = self.chunk_size + self.fec_n
-            candidate = byte_data[:expected_len]
-            
+            candidate = byte_data[:self.raw_chunk_size + self.fec_n]
+
             try:
+                # RS Decode
                 dec, _, _ = self.rs.decode(candidate)
-                recovered_bytes.extend(dec)
+                
+                # Extraction Index V2
+                # [Index (2)][Data (62)]
+                if len(dec) >= 2:
+                    pkt_idx = int.from_bytes(dec[:2], 'big')
+                    pkt_data = dec[2:]
+                    decoded_chunks[pkt_idx] = pkt_data
+                
             except:
-                # print(f"   [Packet {i}] ❌ RS Fail")
                 total_errors += 1
 
-        status = f"Paquets: {len(peaks)} | Erreurs: {total_errors}"
-        if total_errors == 0 and len(peaks) > 0: status = "✅ PERFECT DECODE"
-        
+        # Reconstitution Ordonnée
+        if not decoded_chunks:
+            return "<Empty Signal>", f"Paquets détectés: {len(peaks)} | Décodés: 0 (Signal trop faible ou bruité)"
+
+        sorted_indices = sorted(decoded_chunks.keys())
+        # Vérification continuité
+        missing_packets = []
+        if sorted_indices:
+            max_idx = sorted_indices[-1]
+            for i in range(max_idx + 1):
+                if i not in decoded_chunks: missing_packets.append(str(i))
+
+        recovered_bytes = bytearray()
+        for idx in sorted_indices:
+            recovered_bytes.extend(decoded_chunks[idx])
+
+        status = f"Reçu: {len(decoded_chunks)} pkts | Err FEC: {total_errors}"
+        if missing_packets:
+            status += f" | ⚠️ MANQUE: {','.join(missing_packets)}"
+        else:
+            status += " | ✅ Séquence Complète"
+
         try:
-            final_str = recovered_bytes.rstrip(b'\0').decode('utf-8')
-            return final_str, status
-        except:
-            return f"<Binary Data len={len(recovered_bytes)}>", status
+            if len(recovered_bytes) >= 4:
+                real_len = int.from_bytes(recovered_bytes[:4], 'big')
+                # Sécurité bounds
+                if real_len > len(recovered_bytes) - 4:
+                    return f"<Partial Data: {len(recovered_bytes)-4}/{real_len} bytes>", status
+                    
+                clean_data = recovered_bytes[4:4+real_len]
+                final_str = clean_data.decode('utf-8', errors='ignore')
+                return final_str, status
+            else:
+                return "<Header Missing>", status
+        except Exception as e:
+            return f"<Decode Error: {e}>", status
 
 
 class TextToOFDM:
@@ -214,6 +269,6 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "TextToOFDM": "📡 Text to OFDM",
-    "OFDMToText": "📡 OFDM to Text"
+    "TextToOFDM": "📡 Text to OFDM (V2 Seq)",
+    "OFDMToText": "📡 OFDM to Text (V2 Seq)"
 }
