@@ -1,73 +1,121 @@
+import random
+
 class OrionUnicodeFlip:
     """
-    Transforme le texte en caractères "renversés" (Upside Down) via Unicode.
-    - Mode Encode : Inverse l'ordre ET remplace les caractères (Anti-OCR).
-    - Mode Decode : Remet le texte à l'endroit.
-    Idéal pour obfusquer un mot de passe avant de l'injecter dans une image ou un QR.
+    Transforme le texte de différentes manières.
+    - Modes STRICTS (Reversibles) : Pour la stéganographie (Alien, Leet Strict).
+    - Modes ARTISTIQUES (Irréversibles) : Pour le style (Leet Art, Random Case).
     """
     def __init__(self):
-        # Dictionnaire fourni par l'utilisateur
+        # --- 1. UPSIDE DOWN ---
         self.FLIP_DICT = {
-            'a': 'ɐ', 'b': 'q', 'c': 'ɔ', 'd': 'p', 'e': 'ǝ', 'f': 'ɟ', 'g': 'ɓ',
-            'h': 'ɥ', 'i': 'ᴉ', 'j': 'ɾ', 'k': 'ʞ', 'l': 'l', 'm': 'ɯ', 'n': 'u',
-            'o': 'o', 'p': 'd', 'q': 'b', 'r': 'ɹ', 's': 's', 't': 'ʇ', 'u': 'n',
-            'v': 'ʌ', 'w': 'ʍ', 'x': 'x', 'y': 'ʎ', 'z': 'z',
-            'A': '∀', 'B': '𐐒', 'C': 'Ɔ', 'D': 'ᗡ', 'E': 'Ǝ', 'F': 'Ⅎ', 'G': '⅁',
-            'H': 'H', 'I': 'I', 'J': 'ſ', 'K': 'Ʞ', 'L': '˥', 'M': 'W', 'N': 'N',
-            'O': 'O', 'P': 'Ԁ', 'Q': 'Q', 'R': 'ᴚ', 'S': 'S', 'T': '⊥', 'U': '∩',
-            'V': 'Λ', 'W': 'M', 'X': 'X', 'Y': '⅄', 'Z': 'Z',
-            '0': '0', '1': 'Ɩ', '2': 'ᄅ', '3': 'Ɛ', '4': 'ㄣ', '5': 'ϛ', '6': '9',
-            '7': 'ㄥ', '8': '8', '9': '6', '.': '˙', ',': "'", '?': '¿', '!': '¡',
-            ':': ':', ';': '؛', '"': '„', "'": ',', '(': ')', ')': '(', '[': ']', ']': '[',
-            '{': '}', '}': '{', '<': '>', '>': '<', '_': '‾', '/': '\\', '\\': '/'
+            'a': 'ɐ', 'b': 'q', 'c': 'ɔ', 'd': 'p', 'e': 'ǝ', 'f': 'ɟ', 'g': 'ɓ', 'h': 'ɥ', 'i': 'ᴉ', 'j': 'ɾ', 'k': 'ʞ', 'l': 'l', 'm': 'ɯ', 'n': 'u', 'o': 'o', 'p': 'd', 'q': 'b', 'r': 'ɹ', 's': 's', 't': 'ʇ', 'u': 'n', 'v': 'ʌ', 'w': 'ʍ', 'x': 'x', 'y': 'ʎ', 'z': 'z',
+            'A': '∀', 'B': '𐐒', 'C': 'Ɔ', 'D': 'ᗡ', 'E': 'Ǝ', 'F': 'Ⅎ', 'G': '⅁', 'H': 'H', 'I': 'I', 'J': 'ſ', 'K': 'Ʞ', 'L': '˥', 'M': 'W', 'N': 'N', 'O': 'O', 'P': 'Ԁ', 'Q': 'Q', 'R': 'ᴚ', 'S': 'S', 'T': '⊥', 'U': '∩', 'V': 'Λ', 'W': 'M', 'X': 'X', 'Y': '⅄', 'Z': 'Z',
+            '0': '0', '1': 'Ɩ', '2': 'ᄅ', '3': 'Ɛ', '4': 'ㄣ', '5': 'ϛ', '6': '9', '7': 'ㄥ', '8': '8', '9': '6', '.': '˙', ',': "'", '?': '¿', '!': '¡', '"': '„', "'": ',', '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '_': '‾', '&': '⅋'
         }
-        # Création du dictionnaire inverse pour le décodage
-        # On inverse clé/valeur pour pouvoir revenir en arrière
         self.UNFLIP_DICT = {v: k for k, v in self.FLIP_DICT.items()}
+
+        # --- 2. LEET SPEAK STRICT (Reversible) ---
+        # Différencie Maj/Min pour permettre un décodage parfait.
+        self.LEET_DICT_STRICT = {
+            'a': '4', 'b': '8', 'c': '(', 'e': '3', 'g': '6', 'h': '#', 'i': '!', 
+            'l': '1', 'o': '0', 's': '5', 't': '7', 'z': '2',
+            'A': '@', 'B': 'ß', 'C': '[', 'E': '€', 'G': '9', 'H': 'H', 'I': '|', 
+            'L': '£', 'O': 'Ø', 'S': '$', 'T': '+', 'Z': '%'
+        }
+        self.UNLEET_DICT_STRICT = {v: k for k, v in self.LEET_DICT_STRICT.items()}
+
+        # --- 3. LEET SPEAK ARTISTIQUE (Irréversible / Style) ---
+        # Le style classique, plus lisible mais ambigu (L = 1, I = 1).
+        self.LEET_DICT_ARTIST = {
+            'a': '4', 'A': '4', 'b': '8', 'B': '8', 'e': '3', 'E': '3',
+            'g': '6', 'G': '6', 'i': '1', 'I': '1', 'l': '1', 'L': '1', 
+            'o': '0', 'O': '0', 's': '5', 'S': '5', 't': '7', 'T': '7', 
+            'z': '2', 'Z': '2'
+        }
+
+        # --- 4. ALIEN CIPHER (Reversible) ---
+        self.CIPHER_DICT = {
+            'a': 'α', 'b': 'β', 'c': 'ς', 'd': 'δ', 'e': 'ε', 'f': 'φ', 'g': 'γ', 'h': 'η', 'i': 'ι', 'j': 'ξ', 'k': 'κ', 'l': 'λ', 'm': 'μ', 'n': 'ν', 'o': 'ο', 'p': 'π', 'q': 'θ', 'r': 'ρ', 's': 'σ', 't': 'τ', 'u': 'υ', 'v': 'ʋ', 'w': 'ω', 'x': 'χ', 'y': 'ψ', 'z': 'ζ',
+            'A': 'Δ', 'B': 'ß', 'C': '©', 'D': 'Ð', 'E': '€', 'F': 'ƒ', 'G': 'G', 'H': 'H', 'I': '∫', 'J': 'J', 'K': 'K', 'L': '£', 'M': 'M', 'N': 'N', 'O': 'Ø', 'P': 'P', 'Q': 'Q', 'R': '®', 'S': '$', 'T': '†', 'U': 'U', 'V': 'V', 'W': 'W', 'X': 'X', 'Y': '¥', 'Z': 'Z',
+            ' ': '░' 
+        }
+        self.UNCIPHER_DICT = {v: k for k, v in self.CIPHER_DICT.items()}
 
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
                 "text": ("STRING", {"multiline": True, "forceInput": True}),
-                "operation": (["Flip (Obfuscate)", "Unflip (Restore)"], {"default": "Flip (Obfuscate)"}),
+                "operation": ([
+                    "--- REVERSIBLE MODES (Steganography) ---",
+                    "Alien Cipher (Encode)",
+                    "Alien Cipher (Decode)",
+                    "Leet Speak Strict (Encode)",
+                    "Leet Speak Strict (Decode)",
+                    "Upside Down (Flip)", 
+                    "Upside Down (Restore)",
+                    "--- ARTISTIC MODES (Irreversible) ---",
+                    "Leet Speak Artistique (Classic 1337)",
+                    "Random Case (Chaotic)",
+                    "Reverse Text (Miroir)"
+                ], {"default": "Alien Cipher (Encode)"}),
             }
         }
 
     RETURN_TYPES = ("STRING",)
-    RETURN_NAMES = ("flipped_text",)
-    FUNCTION = "process_flip"
+    RETURN_NAMES = ("processed_text",)
+    FUNCTION = "process_text"
     CATEGORY = "Orion4D_SecretAgent/Obfuscation"
 
-    def process_flip(self, text, operation):
+    def process_text(self, text, operation):
         if not text:
             return ("",)
 
-        if operation == "Flip (Obfuscate)":
-            # 1. On inverse l'ordre de la chaîne (Reverse)
-            # "Salut" -> "tulaS"
-            reversed_text = text[::-1]
-            
-            # 2. On remplace chaque caractère par son équivalent retourné
-            result_chars = []
-            for char in reversed_text:
-                # Si le char est dans le dict, on le remplace, sinon on le garde tel quel
-                flipped_char = self.FLIP_DICT.get(char, char)
-                result_chars.append(flipped_char)
-            
+        final_text = text
+
+        # --- REVERSIBLE ---
+        if operation == "Alien Cipher (Encode)":
+            result_chars = [self.CIPHER_DICT.get(char, char) for char in text]
+            final_text = "".join(result_chars)
+        elif operation == "Alien Cipher (Decode)":
+            result_chars = [self.UNCIPHER_DICT.get(char, char) for char in text]
             final_text = "".join(result_chars)
 
-        else: # Unflip (Restore)
-            # 1. On remplace les caractères retournés par les originaux
-            restored_chars = []
-            for char in text:
-                # On utilise le dictionnaire inverse
-                original_char = self.UNFLIP_DICT.get(char, char)
-                restored_chars.append(original_char)
-            
-            # 2. On remet la chaîne dans le bon sens
+        elif operation == "Leet Speak Strict (Encode)":
+            result_chars = [self.LEET_DICT_STRICT.get(char, char) for char in text]
+            final_text = "".join(result_chars)
+        elif operation == "Leet Speak Strict (Decode)":
+            result_chars = [self.UNLEET_DICT_STRICT.get(char, char) for char in text]
+            final_text = "".join(result_chars)
+
+        elif operation == "Upside Down (Flip)":
+            reversed_text = text[::-1]
+            result_chars = [self.FLIP_DICT.get(char, char) for char in reversed_text]
+            final_text = "".join(result_chars)
+        elif operation == "Upside Down (Restore)":
+            restored_chars = [self.UNFLIP_DICT.get(char, char) for char in text]
             mapped_text = "".join(restored_chars)
             final_text = mapped_text[::-1]
+
+        # --- ARTISTIQUE / IRREVERSIBLE ---
+        elif operation == "Leet Speak Artistique (Classic 1337)":
+            # Mapping simple, pas de restoration possible parfaite
+            result_chars = [self.LEET_DICT_ARTIST.get(char, char) for char in text]
+            final_text = "".join(result_chars)
+
+        elif operation == "Random Case (Chaotic)":
+            # Mélange aléatoire majuscules/minuscules
+            char_list = []
+            for char in text:
+                if random.choice([True, False]):
+                    char_list.append(char.upper())
+                else:
+                    char_list.append(char.lower())
+            final_text = "".join(char_list)
+
+        elif operation == "Reverse Text (Miroir)":
+            final_text = text[::-1]
 
         return (final_text,)
 
@@ -76,5 +124,5 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "OrionUnicodeFlip": "🙃 Orion Unicode Flip"
+    "OrionUnicodeFlip": "😎 Orion Text Manipulator"
 }
