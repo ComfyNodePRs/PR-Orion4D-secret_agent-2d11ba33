@@ -60,8 +60,7 @@
 | **🕵️ Orion Stego Encrypt** | `steganography_nodes.py` | .../Steganography/Encrypt | Advanced encrypted steganography (AES-GCM) with auto-save. |
 | **🕵️ Orion Stego Decrypt** | `steganography_nodes.py` | .../Steganography/Encrypt | Decrypts and extracts hidden data (image or text) from an image. |
 | **📊 Orion Stego Capacity Calc** | `steganography_nodes.py` | .../Steganography/Encrypt | Estimates the storage capacity of an image for steganography. |
-| **🗄️ Super Stego Vault (Embed)** | `super_stegano.py` | .../SuperSteganography | Creates an encrypted archive containing up to 10 texts and 4 images in a single host image. |
-| **🗄️ Super Stego Unlock (Extract)** | `super_stegano.py` | .../SuperSteganography | Extracts all contents (texts and images) from a "Super Stego Vault". |
+| **🗄️ Super Stego Vault (Embed)** | `super_stegano.py` | .../SuperSteganography | Creates an encrypted archive containing up to 10 texts and 4 images in a single host image. | **🗄️ Super Stego Unlock (Extract)** | `super_stegano.py` | .../SuperSteganography | Extracts all contents (texts and images) from a "Super Stego Vault". |
 | **⚖️ Super Stego Estimator** | `super_stegano.py` | .../SuperSteganography | Simulates and verifies if the data to be hidden fits in the cover image. |
 
 ### 🔳 QR Codes & Visuals
@@ -84,7 +83,7 @@
 | **🔢 Decimal Cipher** | `decimal_cipher_node.py` | .../Encryption/Decimal | Encryption (ChaCha20) producing decimal number output. |
 | **🔑 Passphrase Gen** | `generate_passphrase_v2.py`| .../Encryption | Secure password generator (Random or Deterministic via Seed). |
 | **💪 Advanced ROT** | `rot_advanced_nodes.py` | .../Encryption/Shift-Numbers| Advanced character rotation (ROT13, ASCII shift, digits). |
-| **🙃 Orion Unicode Flip** | `text_flip_node.py` | .../Obfuscation | Flips text upside down to deceive OCR. |
+| **😎 Orion Text Manipulator** | `text_flip_node.py` | .../Obfuscation | various effects on the text. |
 
 ### 📂 Files, Storage & Compression
 
